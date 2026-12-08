@@ -4,27 +4,28 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
-use App\Models\MentoringGroup;
-use App\Models\MentoringProgram;
+use App\Models\CashDuesPeriod;
+use App\Models\FpkMember;
 use App\Models\MentoringSession;
 use App\Models\User;
+use App\Services\Finance\FinanceReportService;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(FinanceReportService $reportService)
     {
+        $activeFpkCount = FpkMember::active()->count();
+
         $stats = [
-            'programs' => MentoringProgram::count(),
-            'groups' => MentoringGroup::count(),
-            'mentors' => User::where('role', 'mentor')->count(),
-            'mentees' => User::where('role', 'mentee')->count(),
+            'fpk_active' => $activeFpkCount,
+            'fpk_total' => FpkMember::count(),
+            'users' => User::count(),
             'sessions' => MentoringSession::count(),
+            'open_sessions' => MentoringSession::where('status', 'open')->count(),
             'attendances' => Attendance::count(),
         ];
 
-        $programs = MentoringProgram::withCount('groups')->orderBy('name')->get();
-
-        $recentSessions = MentoringSession::with(['group.program', 'group.mentor'])
+        $recentSessions = MentoringSession::withCount('attendances')
             ->latest('opened_at')
             ->limit(6)
             ->get();
@@ -33,6 +34,23 @@ class DashboardController extends Controller
             ->groupBy('status')
             ->pluck('total', 'status');
 
-        return view('admin.dashboard', compact('stats', 'programs', 'recentSessions', 'attendanceSummary'));
+        $financeSummary = $reportService->calculateSummary([]);
+        $cashflowChart = $reportService->cashflowChartSeries();
+        $recentEntries = $reportService->recentEntries(5);
+        $openDuesPeriod = CashDuesPeriod::where('status', 'open')
+            ->withCount('paidPayments')
+            ->latest('period_date')
+            ->first();
+
+        return view('admin.dashboard', compact(
+            'stats',
+            'recentSessions',
+            'attendanceSummary',
+            'financeSummary',
+            'cashflowChart',
+            'recentEntries',
+            'openDuesPeriod',
+            'activeFpkCount'
+        ));
     }
 }

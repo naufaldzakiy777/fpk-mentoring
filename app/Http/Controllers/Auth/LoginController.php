@@ -35,19 +35,6 @@ class LoginController extends Controller
         }
 
         $user = Auth::user();
-
-        if (! $user->isApproved()) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            $msg = $user->isPending()
-                ? 'Akun kamu masih menunggu persetujuan admin.'
-                : 'Pendaftaran akun kamu ditolak. Hubungi pengurus BPH FPK.';
-
-            throw ValidationException::withMessages(['identity' => $msg]);
-        }
-
         $request->session()->regenerate();
 
         return redirect()->intended($user->dashboardRoute());

@@ -12,8 +12,9 @@ class MentoringSession extends Model
     use HasFactory;
 
     protected $fillable = [
-        'group_id', 'meeting_number', 'title', 'summary', 'documentation_photo',
-        'qr_secret', 'pin_code', 'late_after_minutes', 'status', 'opened_at', 'closed_at',
+        'meeting_number', 'title', 'summary', 'documentation_photo',
+        'qr_secret', 'pin_code', 'late_after_minutes', 'status',
+        'opened_at', 'closed_at', 'created_by',
     ];
 
     protected function casts(): array
@@ -24,9 +25,9 @@ class MentoringSession extends Model
         ];
     }
 
-    public function group(): BelongsTo
+    public function creator(): BelongsTo
     {
-        return $this->belongsTo(MentoringGroup::class, 'group_id');
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function attendances(): HasMany

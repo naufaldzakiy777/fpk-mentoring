@@ -8,7 +8,7 @@ class SessionCloseRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->isMentor() || $this->user()->isAdmin();
+        return $this->user()->canManageAttendance();
     }
 
     public function rules(): array

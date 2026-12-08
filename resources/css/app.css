@@ -2,8 +2,604 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Official FPK Design System tokens (60-30-10) & scheme sync */
+:root {
+    color-scheme: light dark;
+    accent-color: #b45309;
+    --bg-canvas: #f5f5f4;
+    --bg-surface: rgba(255, 255, 255, 0.84);
+    --bg-subtle: rgba(245, 245, 244, 0.78);
+    --fg-primary: #0a0a0a;
+    --fg-muted: #525252;
+    --border-hairline: rgba(15, 23, 42, 0.09);
+    --fpk-gold: #e1a91f;
+    --fpk-gold-bright: #e9c638;
+    --fpk-gold-deep: #c89c00;
+    --fpk-gold-fg: #3f2009;
+    --fpk-gold-text: #854d0e;
+    --fpk-emerald: #009767;
+    --fpk-rose: #e40014;
+    --fpk-card-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.86) 0%, rgba(250, 250, 249, 0.72) 100%);
+    --fpk-card-border: rgba(15, 23, 42, 0.09);
+    --fpk-card-shadow: 0 8px 24px -16px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    --fpk-glass-bg: rgba(255, 255, 255, 0.66);
+    --fpk-glass-border: rgba(15, 23, 42, 0.10);
+    --fpk-glass-specular: rgba(255, 255, 255, 0.94);
+    --fpk-liquid-bg: linear-gradient(150deg, rgba(255, 255, 255, 0.76) 0%, rgba(249, 246, 238, 0.54) 55%, rgba(255, 255, 255, 0.66) 100%);
+    --fpk-liquid-border: rgba(15, 23, 42, 0.11);
+    --fpk-liquid-shadow: 0 18px 38px -18px rgba(15, 23, 42, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    --fpk-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+    &:has(> head > meta[name='color-scheme'][content='dark']) {
+        color-scheme: dark;
+    }
+
+    &:has(> head > meta[name='color-scheme'][content='light']) {
+        color-scheme: light;
+    }
+}
+
+html.dark {
+    accent-color: #e1a91f;
+    --bg-canvas: #06070a;
+    --bg-surface: rgba(18, 20, 26, 0.68);
+    --bg-subtle: rgba(255, 255, 255, 0.045);
+    --fg-primary: #fafafa;
+    --fg-muted: #a3a3a3;
+    --border-hairline: rgba(255, 255, 255, 0.10);
+    --fpk-gold: #e1a91f;
+    --fpk-gold-bright: #e9c638;
+    --fpk-gold-deep: #c89c00;
+    --fpk-gold-fg: #3f2009;
+    --fpk-gold-text: #e1a91f;
+    --fpk-emerald: #10b981;
+    --fpk-rose: #f43f5e;
+    --fpk-card-bg: linear-gradient(160deg, rgba(24, 26, 32, 0.66) 0%, rgba(12, 13, 17, 0.56) 100%);
+    --fpk-card-border: rgba(255, 255, 255, 0.11);
+    --fpk-card-shadow: 0 12px 30px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    --fpk-glass-bg: rgba(18, 20, 26, 0.56);
+    --fpk-glass-border: rgba(255, 255, 255, 0.13);
+    --fpk-glass-specular: rgba(255, 255, 255, 0.22);
+    --fpk-liquid-bg: linear-gradient(148deg, rgba(34, 34, 38, 0.62) 0%, rgba(16, 17, 22, 0.44) 55%, rgba(28, 25, 20, 0.54) 100%);
+    --fpk-liquid-border: rgba(255, 255, 255, 0.16);
+    --fpk-liquid-shadow: 0 22px 48px -20px rgba(0, 0, 0, 0.82), 0 6px 18px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
 [x-cloak] {
     display: none !important;
+}
+
+/* Native Cross-Document View Transitions (progressive enhancement) */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+
+    ::view-transition-old(root) {
+        animation: fpk-vt-out 200ms var(--fpk-ease) both;
+    }
+
+    ::view-transition-new(root) {
+        animation: fpk-vt-in 260ms var(--fpk-ease) both;
+    }
+}
+
+@keyframes fpk-vt-out {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes fpk-vt-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes fpk-sheen-once {
+    0% {
+        transform: translateX(-140%) skewX(-20deg);
+        opacity: 0;
+    }
+    25% {
+        opacity: 0.75;
+    }
+    100% {
+        transform: translateX(220%) skewX(-20deg);
+        opacity: 0;
+    }
+}
+
+@keyframes fpk-bar-rise {
+    from {
+        transform: scaleY(0);
+        opacity: 0.35;
+    }
+    to {
+        transform: scaleY(1);
+        opacity: 1;
+    }
+}
+
+@keyframes fpk-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fpk-scan-sweep {
+    0%,
+    100% {
+        transform: translateY(8%);
+        opacity: 0.35;
+    }
+    50% {
+        transform: translateY(88%);
+        opacity: 0.92;
+    }
+}
+
+@keyframes fpk-corner-pulse {
+    0%,
+    100% {
+        opacity: 0.6;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.04);
+    }
+}
+
+@keyframes fpk-check-pop {
+    0% {
+        opacity: 0.4;
+        transform: scale(0.84);
+    }
+    60% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@layer base {
+    html {
+        font-size: 16px;
+        -webkit-text-size-adjust: 100%;
+        scroll-padding-top: 4.5rem;
+        scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    body {
+        background-color: var(--bg-canvas);
+        color: var(--fg-primary);
+        overflow-wrap: break-word;
+    }
+
+    h1,
+    h2,
+    h3 {
+        text-wrap: balance;
+    }
+
+    p,
+    li {
+        text-wrap: pretty;
+    }
+
+    ::selection {
+        background-color: rgba(225, 169, 31, 0.3);
+    }
+
+    a[href],
+    button:not(:disabled),
+    summary,
+    select:not(:disabled),
+    input[type='checkbox']:not(:disabled),
+    input[type='radio']:not(:disabled),
+    label[for],
+    [role='tab']:not([aria-disabled='true']),
+    [role='button']:not([aria-disabled='true']) {
+        cursor: pointer;
+    }
+
+    :disabled {
+        cursor: not-allowed;
+    }
+
+    :focus-visible {
+        outline: 2px solid #b45309;
+        outline-offset: 2px;
+    }
+
+    .dark :focus-visible {
+        outline-color: #e1a91f;
+    }
+}
+
+@layer components {
+    /* Subtle ambient gradient field behind translucent glass surfaces (FPK palette) */
+    .fpk-ambient-canvas {
+        position: fixed;
+        inset: 0;
+        z-index: -10;
+        pointer-events: none;
+        overflow: hidden;
+        background:
+            radial-gradient(62% 48% at 10% 4%, rgba(225, 169, 31, 0.14) 0%, rgba(225, 169, 31, 0) 70%),
+            radial-gradient(50% 44% at 92% 16%, rgba(16, 185, 129, 0.08) 0%, rgba(16, 185, 129, 0) 68%),
+            radial-gradient(56% 52% at 50% 100%, rgba(200, 156, 0, 0.09) 0%, rgba(200, 156, 0, 0) 72%),
+            var(--bg-canvas);
+    }
+
+    .dark .fpk-ambient-canvas {
+        background:
+            radial-gradient(60% 46% at 12% 6%, rgba(225, 169, 31, 0.13) 0%, rgba(225, 169, 31, 0) 70%),
+            radial-gradient(48% 42% at 90% 18%, rgba(16, 185, 129, 0.09) 0%, rgba(16, 185, 129, 0) 68%),
+            radial-gradient(55% 48% at 46% 96%, rgba(200, 156, 0, 0.08) 0%, rgba(200, 156, 0, 0) 72%),
+            linear-gradient(180deg, #07090d 0%, #050507 52%, #08090c 100%);
+    }
+
+    .fpk-card {
+        border-radius: 1rem;
+        background-image: var(--fpk-card-bg);
+        border: 1px solid var(--fpk-card-border);
+        box-shadow: var(--fpk-card-shadow);
+        backdrop-filter: blur(12px) saturate(135%);
+        -webkit-backdrop-filter: blur(12px) saturate(135%);
+    }
+
+    .fpk-subcard {
+        @apply rounded-xl border border-black/[0.08] bg-white/70 dark:border-white/10 dark:bg-white/[0.04];
+    }
+
+    /* Frosted minimal glass surface for floating chrome (sidebar, sticky header, dialog, tooltip) */
+    .fpk-glass-surface {
+        background-color: var(--fpk-glass-bg);
+        border: 1px solid var(--fpk-glass-border);
+        box-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.25), inset 0 1px 0 var(--fpk-glass-specular);
+        backdrop-filter: blur(18px) saturate(155%);
+        -webkit-backdrop-filter: blur(18px) saturate(155%);
+    }
+
+    .dark .fpk-glass-surface {
+        box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.78), inset 0 1px 0 var(--fpk-glass-specular);
+    }
+
+    /* Liquid glass surface reserved for hero focal card, mobile dock, QR stage, and auth dialog */
+    .fpk-liquid-glass {
+        background-image: var(--fpk-liquid-bg);
+        border: 1px solid var(--fpk-liquid-border);
+        box-shadow: var(--fpk-liquid-shadow);
+        backdrop-filter: blur(22px) saturate(165%);
+        -webkit-backdrop-filter: blur(22px) saturate(165%);
+    }
+
+    /* Soft frosted bezel + warm-ivory medallion so logofpk.jpg integrates seamlessly in dark & light mode */
+    .fpk-brand-frame {
+        position: relative;
+        display: grid;
+        place-items: center;
+        padding: 2.5px;
+        border-radius: 0.75rem;
+        background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(225, 169, 31, 0.22) 100%);
+        border: 1px solid rgba(225, 169, 31, 0.36);
+        box-shadow: 0 4px 12px -6px rgba(10, 10, 10, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    .dark .fpk-brand-frame {
+        background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(225, 169, 31, 0.22) 100%);
+        border-color: rgba(225, 169, 31, 0.42);
+        box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+
+    .fpk-brand-plate {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        border-radius: calc(0.75rem - 3px);
+        background: linear-gradient(160deg, #fffdf7 0%, #f4ecd8 100%);
+        box-shadow: inset 0 0 0 1px rgba(133, 77, 14, 0.14);
+        display: grid;
+        place-items: center;
+    }
+
+    .fpk-brand-plate img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scale(1.06);
+        mix-blend-mode: multiply;
+    }
+
+    /* Tactile press feedback using compositor transform only */
+    .fpk-tactile,
+    .fpk-btn-primary,
+    .fpk-btn-secondary,
+    .fpk-btn-danger,
+    .fpk-pill {
+        transition-property: transform, background-color, border-color, color, opacity;
+        transition-duration: 220ms;
+        transition-timing-function: var(--fpk-ease);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .fpk-tactile:active:not(:disabled),
+        .fpk-btn-primary:active:not(:disabled),
+        .fpk-btn-secondary:active:not(:disabled),
+        .fpk-btn-danger:active:not(:disabled),
+        .fpk-pill:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+
+        .fpk-enter {
+            animation: fpk-fade-up 280ms var(--fpk-ease) var(--enter-delay, 0ms) both;
+        }
+
+        .fpk-scan-line {
+            animation: fpk-scan-sweep 2.4s var(--fpk-ease) infinite;
+        }
+
+        .fpk-scan-corner {
+            animation: fpk-corner-pulse 2s var(--fpk-ease) infinite;
+        }
+
+        .fpk-check-pop {
+            animation: fpk-check-pop 240ms var(--fpk-ease) both;
+        }
+    }
+
+    .fpk-qr-progress {
+        transform-origin: left center;
+        will-change: transform;
+    }
+
+    /* 3D-lit squircle brand emblem with frosted glass bezel & single load sheen */
+    .fpk-logo-squircle {
+        position: relative;
+        overflow: hidden;
+        padding: 6px;
+        border-radius: 26%;
+        background: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(225, 169, 31, 0.24) 100%);
+        border: 1px solid rgba(225, 169, 31, 0.38);
+        box-shadow:
+            0 16px 34px -14px rgba(0, 0, 0, 0.28),
+            inset 0 1px 0 rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(16px) saturate(150%);
+        -webkit-backdrop-filter: blur(16px) saturate(150%);
+    }
+
+    .dark .fpk-logo-squircle {
+        background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(225, 169, 31, 0.22) 55%, rgba(16, 17, 22, 0.65) 100%);
+        border-color: rgba(225, 169, 31, 0.45);
+        box-shadow:
+            0 22px 44px -16px rgba(0, 0, 0, 0.88),
+            0 0 28px -12px rgba(225, 169, 31, 0.34),
+            inset 0 1px 0 rgba(255, 255, 255, 0.30);
+    }
+
+    .fpk-logo-squircle-plate {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        border-radius: 21%;
+        background: linear-gradient(160deg, #fffdf7 0%, #f3ebd6 100%);
+        box-shadow: inset 0 0 0 1px rgba(133, 77, 14, 0.16), inset 0 -6px 14px rgba(133, 77, 14, 0.08);
+        display: grid;
+        place-items: center;
+    }
+
+    .fpk-logo-squircle-plate img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scale(1.06);
+        mix-blend-mode: multiply;
+    }
+
+    .fpk-logo-squircle::after {
+        content: '';
+        position: absolute;
+        inset: -20%;
+        pointer-events: none;
+        background: linear-gradient(
+            105deg,
+            transparent 35%,
+            rgba(255, 255, 255, 0.42) 50%,
+            transparent 65%
+        );
+        opacity: 0;
+        transform: translateX(-140%) skewX(-20deg);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .fpk-logo-squircle::after {
+            animation: fpk-sheen-once 900ms var(--fpk-ease) 180ms 1 both;
+        }
+    }
+
+    /* Translucent luminous glass chart bars */
+    .fpk-bar-income {
+        background: linear-gradient(180deg, rgba(16, 185, 129, 0.90) 0%, rgba(0, 151, 103, 0.46) 100%);
+        border: 1px solid rgba(16, 185, 129, 0.58);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52), 0 6px 14px -8px rgba(0, 151, 103, 0.45);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+    }
+
+    .dark .fpk-bar-income {
+        background: linear-gradient(180deg, rgba(16, 185, 129, 0.82) 0%, rgba(16, 185, 129, 0.22) 100%);
+        border: 1px solid rgba(52, 211, 153, 0.54);
+        box-shadow: inset 0 1px 0 rgba(167, 243, 208, 0.58), 0 8px 18px -10px rgba(16, 185, 129, 0.42);
+    }
+
+    .fpk-bar-expense {
+        background: linear-gradient(180deg, rgba(244, 63, 94, 0.86) 0%, rgba(225, 29, 72, 0.44) 100%);
+        border: 1px solid rgba(244, 63, 94, 0.56);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 6px 14px -8px rgba(225, 29, 72, 0.42);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+    }
+
+    .dark .fpk-bar-expense {
+        background: linear-gradient(180deg, rgba(244, 63, 94, 0.78) 0%, rgba(244, 63, 94, 0.20) 100%);
+        border: 1px solid rgba(251, 113, 133, 0.52);
+        box-shadow: inset 0 1px 0 rgba(254, 205, 211, 0.54), 0 8px 18px -10px rgba(244, 63, 94, 0.38);
+    }
+
+    .fpk-bar-grow {
+        transform-origin: bottom;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .fpk-bar-grow {
+            animation: fpk-bar-rise 320ms var(--fpk-ease) var(--bar-delay, 0ms) both;
+        }
+    }
+
+    /* Sliding pill switcher track & indicator */
+    .fpk-segment-track {
+        position: relative;
+        display: inline-grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 3px;
+        border-radius: 9999px;
+        background-color: #f0f0f0;
+        border: 1px solid #e5e5e5;
+    }
+
+    .dark .fpk-segment-track {
+        background-color: rgba(255, 255, 255, 0.05);
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .fpk-segment-indicator {
+        position: absolute;
+        top: 3px;
+        bottom: 3px;
+        left: 3px;
+        width: calc(50% - 3px);
+        border-radius: 9999px;
+        background-color: #ffffff;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        pointer-events: none;
+    }
+
+    .dark .fpk-segment-indicator {
+        background-color: rgba(225, 169, 31, 0.18);
+        border-color: rgba(225, 169, 31, 0.42);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .fpk-segment-indicator {
+            transition: transform 260ms var(--fpk-ease);
+        }
+    }
+
+    .fpk-input {
+        @apply min-h-11 rounded-xl px-3.5 py-2 text-base sm:text-sm bg-white/85 text-[#0a0a0a] border border-neutral-300 placeholder:text-neutral-500 dark:bg-white/[0.05] dark:text-[#fafafa] dark:border-white/14 dark:placeholder:text-neutral-400 transition-colors;
+    }
+
+    .fpk-btn-primary {
+        @apply min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#e1a91f] text-[#3f2009] hover:bg-[#d49b15] active:bg-[#c28d11] shadow-xs disabled:opacity-50;
+    }
+
+    .fpk-btn-secondary {
+        @apply min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-white/80 text-[#171717] border border-neutral-300/90 hover:bg-white active:bg-neutral-100 dark:bg-white/[0.06] dark:text-[#fafafa] dark:border-white/14 dark:hover:bg-white/[0.11] disabled:opacity-50;
+    }
+
+    .fpk-btn-danger {
+        @apply min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-50 text-rose-800 border border-rose-300 hover:bg-rose-100 dark:bg-rose-500/12 dark:text-rose-300 dark:border-rose-500/30 dark:hover:bg-rose-500/20 disabled:opacity-50;
+    }
+
+    .fpk-pill {
+        @apply min-h-11 inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold;
+    }
+
+    .fpk-pill-active {
+        @apply bg-[#e1a91f] text-[#3f2009] border border-[#e1a91f];
+    }
+
+    .fpk-pill-idle {
+        @apply bg-white text-neutral-700 border border-neutral-300 hover:bg-[#f5f5f5] dark:bg-white/[0.04] dark:text-neutral-300 dark:border-white/10 dark:hover:bg-white/[0.08];
+    }
+
+    .fpk-table-head {
+        @apply text-xs font-semibold text-neutral-600 dark:text-neutral-400 bg-neutral-100/90 dark:bg-white/[0.04] border-b border-black/[0.08] dark:border-white/10;
+    }
+}
+
+/* Top-layer native dialog animations with discrete transitions */
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog.fpk-dialog {
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 240ms;
+    transition-timing-function: var(--fpk-ease);
+    transition-behavior: allow-discrete;
+
+    @media (prefers-reduced-motion: no-preference) {
+        transform: scale(0.96);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transition-duration: 100ms;
+    }
+}
+
+dialog.fpk-dialog[open]:where(:not([data-closing])) {
+    opacity: 1;
+
+    @starting-style {
+        opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        transform: scale(1);
+
+        @starting-style {
+            transform: scale(0.96);
+        }
+    }
+}
+
+dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background-color: rgba(0, 0, 0, 0);
+    transition-property: background-color, display, overlay;
+    transition-duration: 240ms;
+    transition-timing-function: var(--fpk-ease);
+    transition-behavior: allow-discrete;
+}
+
+dialog[open]::backdrop {
+    background-color: rgba(0, 0, 0, 0.68);
+    backdrop-filter: blur(4px);
+
+    @starting-style {
+        background-color: rgba(0, 0, 0, 0);
+    }
 }
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -12,6 +608,7 @@
 @source '../**/*.js';
 
 @theme {
-    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 }

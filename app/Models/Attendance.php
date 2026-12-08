@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Attendance extends Model
 {
     protected $fillable = [
-        'session_id', 'mentee_id', 'status', 'note', 'checked_in_at',
+        'session_id', 'user_id', 'status', 'note', 'checked_in_at',
     ];
 
     protected function casts(): array
@@ -21,8 +21,8 @@ class Attendance extends Model
         return $this->belongsTo(MentoringSession::class, 'session_id');
     }
 
-    public function mentee(): BelongsTo
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'mentee_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

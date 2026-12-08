@@ -3,18 +3,19 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    public const ROLES = ['superadmin', 'admin', 'bendahara', 'viewer'];
+
     protected $fillable = [
-        'npm', 'name', 'email', 'password', 'role', 'status', 'prodi', 'phone', 'photo',
-        'reviewed_at', 'reviewed_by', 'reject_reason',
+        'npm', 'name', 'email', 'password', 'role', 'prodi', 'phone', 'photo',
     ];
 
     protected $hidden = [
@@ -25,28 +26,12 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
-            'reviewed_at' => 'datetime',
         ];
     }
 
-    public function isApproved(): bool
+    public function isSuperAdmin(): bool
     {
-        return $this->status === 'approved';
-    }
-
-    public function isPending(): bool
-    {
-        return $this->status === 'pending';
-    }
-
-    public function reviewer()
-    {
-        return $this->belongsTo(User::class, 'reviewed_by');
-    }
-
-    public function scopePending($query)
-    {
-        return $query->where('status', 'pending');
+        return $this->role === 'superadmin';
     }
 
     public function isAdmin(): bool
@@ -54,45 +39,61 @@ class User extends Authenticatable
         return $this->role === 'admin';
     }
 
-    public function isMentor(): bool
+    public function isBendahara(): bool
     {
-        return $this->role === 'mentor';
+        return $this->role === 'bendahara';
     }
 
-    public function isMentee(): bool
+    public function isViewer(): bool
     {
-        return $this->role === 'mentee';
+        return $this->role === 'viewer';
     }
 
-    public function mentoredGroups(): HasMany
+    public function canManageUsers(): bool
     {
-        return $this->hasMany(MentoringGroup::class, 'mentor_id');
+        return $this->isSuperAdmin();
     }
 
-    public function groups(): BelongsToMany
+    public function canManageAttendance(): bool
     {
-        return $this->belongsToMany(MentoringGroup::class, 'group_members', 'mentee_id', 'group_id')
-            ->withPivot('joined_at')
-            ->withTimestamps();
+        return in_array($this->role, ['superadmin', 'admin'], true);
     }
 
-    public function memberships(): HasMany
+    public function canManageFinance(): bool
     {
-        return $this->hasMany(GroupMember::class, 'mentee_id');
+        return in_array($this->role, ['superadmin', 'bendahara'], true);
+    }
+
+    public function canViewFinance(): bool
+    {
+        return in_array($this->role, self::ROLES, true);
+    }
+
+    public function roleLabel(): string
+    {
+        return config("mentoring.roles.{$this->role}.label", ucfirst($this->role));
+    }
+
+    public function fpkMember(): HasOne
+    {
+        return $this->hasOne(FpkMember::class, 'user_id');
     }
 
     public function attendances(): HasMany
     {
-        return $this->hasMany(Attendance::class, 'mentee_id');
+        return $this->hasMany(Attendance::class, 'user_id');
+    }
+
+    public function financeEntries(): HasMany
+    {
+        return $this->hasMany(FinanceEntry::class, 'created_by');
     }
 
     public function dashboardRoute(): string
     {
-        return match ($this->role) {
-            'admin' => route('admin.dashboard'),
-            'mentor' => route('mentor.dashboard'),
-            default => route('mentee.dashboard'),
-        };
+        return $this->canManageAttendance()
+            ? route('admin.dashboard')
+            : route('attendance.dashboard');
     }
 
     public function initials(): string
@@ -114,12 +115,12 @@ class User extends Authenticatable
 
     public static function generateEmailFromNpm(string $npm): string
     {
-        $base = \Illuminate\Support\Str::slug($npm);
-        $email = "{$base}@mentee.fpk.id";
+        $base = Str::slug($npm);
+        $email = "{$base}@anggota.fpk.id";
         $i = 1;
 
         while (static::where('email', $email)->exists()) {
-            $email = "{$base}{$i}@mentee.fpk.id";
+            $email = "{$base}{$i}@anggota.fpk.id";
             $i++;
         }
 

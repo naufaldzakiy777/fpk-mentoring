@@ -34,6 +34,7 @@ return [
             'driver' => 'local',
             'root' => storage_path('app/private'),
             'serve' => true,
+            'lock' => 0,
             'throw' => false,
             'report' => false,
         ],

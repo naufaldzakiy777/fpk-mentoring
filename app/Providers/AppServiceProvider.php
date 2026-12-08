@@ -2,23 +2,30 @@
 
 namespace App\Providers;
 
+use App\Models\CashDuesPeriod;
+use App\Models\FinanceCategory;
+use App\Models\FinanceEntry;
+use App\Models\User;
+use App\Policies\CashDuesPeriodPolicy;
+use App\Policies\FinanceCategoryPolicy;
+use App\Policies\FinanceEntryPolicy;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        Gate::policy(FinanceCategory::class, FinanceCategoryPolicy::class);
+        Gate::policy(FinanceEntry::class, FinanceEntryPolicy::class);
+        Gate::policy(CashDuesPeriod::class, CashDuesPeriodPolicy::class);
+
+        Gate::define('finance.view', fn (User $user): bool => $user->canViewFinance());
+        Gate::define('finance.manage', fn (User $user): bool => $user->canManageFinance());
     }
 }

@@ -26,6 +26,13 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             $table->dropForeign(['reviewed_by']);
+        });
+
+        Schema::table('users', function (Blueprint $table) {
+            $table->dropIndex(['status']);
+        });
+
+        Schema::table('users', function (Blueprint $table) {
             $table->dropColumn(['status', 'reviewed_at', 'reviewed_by', 'reject_reason']);
         });
     }
