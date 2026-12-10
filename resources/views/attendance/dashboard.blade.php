@@ -8,8 +8,10 @@
     @php
         $hasOpenSession = $openSessions->isNotEmpty();
         $balance = (int) ($financeSummary['current_balance'] ?? 0);
+        $carryOver = (int) ($financeSummary['carry_over_balance'] ?? 0);
         $netIncome = (int) ($financeSummary['net_income'] ?? 0);
         $netExpense = (int) ($financeSummary['net_expense'] ?? 0);
+        $periodLabel = $financeSummary['operational_period_label'] ?? null;
         $entryCount = (int) ($financeSummary['entry_count'] ?? 0);
         $canManageFinance = auth()->user()->canManageFinance();
     @endphp
@@ -19,7 +21,7 @@
         <section aria-labelledby="mob-att-balance-heading" class="fpk-liquid-glass rounded-3xl p-5 space-y-4">
             <div class="flex items-start justify-between gap-3">
                 <div class="space-y-1">
-                    <p class="text-xs font-semibold text-neutral-600 dark:text-neutral-400">Total Saldo Kas</p>
+                    <p class="text-xs font-semibold text-neutral-600 dark:text-neutral-400">Saldo Kas Akhir</p>
                     <h2 id="mob-att-balance-heading" class="sr-only">Ringkasan Saldo Kas FPK</h2>
                     <p class="text-3xl font-extrabold tracking-tight tabular-nums {{ $balance < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-[#0a0a0a] dark:text-[#fafafa]' }}">
                         Rp {{ number_format($balance, 0, ',', '.') }}
@@ -30,18 +32,30 @@
                 </span>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 pt-1 border-t border-black/8 dark:border-white/10">
-                <div>
-                    <p class="text-[11px] font-medium text-neutral-600 dark:text-neutral-400">Pemasukan</p>
-                    <p class="text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5">
-                        +Rp {{ number_format($netIncome, 0, ',', '.') }}
-                    </p>
-                </div>
-                <div>
-                    <p class="text-[11px] font-medium text-neutral-600 dark:text-neutral-400">Pengeluaran</p>
-                    <p class="text-sm font-bold tabular-nums text-rose-700 dark:text-rose-400 mt-0.5">
-                        -Rp {{ number_format($netExpense, 0, ',', '.') }}
-                    </p>
+            <div class="space-y-2.5 pt-2.5 border-t border-black/8 dark:border-white/10">
+                @if ($carryOver > 0)
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="font-medium text-neutral-600 dark:text-neutral-400">Saldo Awal (Carry-Over)</span>
+                        <span class="font-bold tabular-nums text-[#0a0a0a] dark:text-[#fafafa]">
+                            Rp {{ number_format($carryOver, 0, ',', '.') }}
+                        </span>
+                    </div>
+                @endif
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <p class="text-[11px] font-medium text-neutral-600 dark:text-neutral-400">
+                            Pemasukan Kas{{ $periodLabel ? ' ('.$periodLabel.')' : '' }}
+                        </p>
+                        <p class="text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5">
+                            +Rp {{ number_format($netIncome, 0, ',', '.') }}
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-medium text-neutral-600 dark:text-neutral-400">Total Pengeluaran</p>
+                        <p class="text-sm font-bold tabular-nums text-rose-700 dark:text-rose-400 mt-0.5">
+                            -Rp {{ number_format($netExpense, 0, ',', '.') }}
+                        </p>
+                    </div>
                 </div>
             </div>
 
@@ -185,15 +199,18 @@
             <div class="col-span-7 space-y-6">
                 <section aria-labelledby="desk-att-finance-heading" class="fpk-liquid-glass rounded-3xl p-6 space-y-6">
                     <div class="flex items-start justify-between gap-4">
-                        <div class="space-y-1.5">
+                        <div class="space-y-1">
                             <p class="text-xs font-semibold text-neutral-600 dark:text-neutral-400">
-                                Ringkasan Saldo Kas FPK
+                                Saldo Kas Akhir
                             </p>
-                            <h2 id="desk-att-finance-heading" class="text-lg font-bold tracking-tight text-[#0a0a0a] dark:text-[#fafafa]">
+                            <h2 id="desk-att-finance-heading" class="sr-only">
                                 Ikhtisar Keuangan
                             </h2>
-                            <p class="text-3xl xl:text-4xl font-extrabold tracking-tight tabular-nums pt-1 {{ $balance < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-[#0a0a0a] dark:text-[#fafafa]' }}">
+                            <p class="text-3xl xl:text-4xl font-extrabold tracking-tight tabular-nums pt-0.5 {{ $balance < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-[#0a0a0a] dark:text-[#fafafa]' }}">
                                 Rp {{ number_format($balance, 0, ',', '.') }}
+                            </p>
+                            <p class="text-xs text-neutral-600 dark:text-neutral-400">
+                                Ikhtisar Keuangan FPK &middot; Saldo Awal + Pemasukan &minus; Pengeluaran
                             </p>
                         </div>
 
@@ -210,15 +227,25 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-3 p-3.5 fpk-subcard">
+                    <div class="grid {{ $carryOver > 0 ? 'grid-cols-3' : 'grid-cols-2' }} gap-3 p-3.5 fpk-subcard">
+                        @if ($carryOver > 0)
+                            <div>
+                                <p class="text-xs text-neutral-600 dark:text-neutral-400">Saldo Awal (Carry-Over)</p>
+                                <p class="mt-0.5 text-base font-bold tabular-nums text-[#0a0a0a] dark:text-[#fafafa]">
+                                    Rp {{ number_format($carryOver, 0, ',', '.') }}
+                                </p>
+                            </div>
+                        @endif
                         <div>
-                            <p class="text-xs text-neutral-600 dark:text-neutral-400">Total Pemasukan Bersih</p>
+                            <p class="text-xs text-neutral-600 dark:text-neutral-400">
+                                Pemasukan Kas{{ $periodLabel ? ' ('.$periodLabel.')' : '' }}
+                            </p>
                             <p class="mt-0.5 text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                                 +Rp {{ number_format($netIncome, 0, ',', '.') }}
                             </p>
                         </div>
                         <div>
-                            <p class="text-xs text-neutral-600 dark:text-neutral-400">Total Pengeluaran Bersih</p>
+                            <p class="text-xs text-neutral-600 dark:text-neutral-400">Total Pengeluaran</p>
                             <p class="mt-0.5 text-base font-bold tabular-nums text-rose-700 dark:text-rose-400">
                                 -Rp {{ number_format($netExpense, 0, ',', '.') }}
                             </p>

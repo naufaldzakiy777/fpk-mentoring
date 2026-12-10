@@ -18,13 +18,21 @@ class FinanceAuthorizationAndCategoryTest extends TestCase
         $this->seed(FinanceCategorySeeder::class);
         $this->seed(FinanceCategorySeeder::class);
 
-        $this->assertSame(11, FinanceCategory::count());
-        $this->assertSame(5, FinanceCategory::where('type', 'income')->count());
-        $this->assertSame(6, FinanceCategory::where('type', 'expense')->count());
+        $this->assertSame(15, FinanceCategory::count());
+        $this->assertSame(6, FinanceCategory::where('type', 'income')->count());
+        $this->assertSame(9, FinanceCategory::where('type', 'expense')->count());
 
         $this->assertDatabaseHas('finance_categories', [
             'code' => FinanceCategory::KAS_MINGGUAN_CODE,
             'slug' => FinanceCategory::KAS_MINGGUAN_SLUG,
+            'type' => 'income',
+            'is_system' => true,
+            'is_active' => true,
+        ]);
+
+        $this->assertDatabaseHas('finance_categories', [
+            'code' => FinanceCategory::SALDO_AWAL_CODE,
+            'slug' => FinanceCategory::SALDO_AWAL_SLUG,
             'type' => 'income',
             'is_system' => true,
             'is_active' => true,
@@ -118,7 +126,7 @@ class FinanceAuthorizationAndCategoryTest extends TestCase
 
         $this->actingAs($bendahara)
             ->postJson(route('finance.categories.store'), [
-                'name' => 'Konsumsi Kegiatan',
+                'name' => 'Konsumsi Mentoring',
                 'type' => 'expense',
             ])
             ->assertUnprocessable();

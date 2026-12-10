@@ -3,18 +3,20 @@
 namespace App\Http\Controllers\Finance;
 
 use App\Http\Controllers\Controller;
-use App\Models\CashDuesPayment;
 use App\Models\CashDuesPeriod;
 use App\Models\FinanceCategory;
 use App\Models\FinanceEntry;
-use App\Models\FpkMember;
+use App\Services\Finance\CashDuesService;
 use App\Services\Finance\FinanceReportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 class FinanceTransparencyController extends Controller
 {
-    public function __construct(private readonly FinanceReportService $reportService) {}
+    public function __construct(
+        private readonly FinanceReportService $reportService,
+        private readonly CashDuesService $cashDuesService
+    ) {}
 
     public function index(Request $request)
     {
@@ -45,63 +47,17 @@ class FinanceTransparencyController extends Controller
 
         $categories = FinanceCategory::active()->orderBy('type')->orderBy('name')->get();
 
-        $periods = CashDuesPeriod::query()
-            ->orderBy('period_date')
-            ->orderBy('id')
-            ->get();
+        $matrix = $this->cashDuesService->buildMonthlyGroupedMatrix(
+            $request->filled('generation') ? (int) $request->input('generation') : null,
+            $request->string('dues_status')->toString() ?: null,
+            $request->string('member_search')->toString() ?: null
+        );
 
-        $members = FpkMember::query()
-            ->active()
-            ->when($request->filled('generation'), fn ($q) => $q->where('generation', (int) $request->input('generation')))
-            ->when($request->filled('member_search'), function ($q) use ($request) {
-                $term = '%'.trim($request->string('member_search')->toString()).'%';
-                $q->where(fn ($sub) => $sub
-                    ->where('name', 'like', $term)
-                    ->orWhere('position', 'like', $term)
-                    ->orWhere('division', 'like', $term));
-            })
-            ->orderByDesc('generation')
-            ->orderBy('name')
-            ->get();
-
-        $paidPayments = $periods->isNotEmpty() && $members->isNotEmpty()
-            ? CashDuesPayment::query()
-                ->whereIn('period_id', $periods->pluck('id'))
-                ->whereIn('fpk_member_id', $members->pluck('id'))
-                ->where('status', 'paid')
-                ->get(['period_id', 'fpk_member_id', 'amount'])
-            : collect();
-
-        $paidLookup = [];
-        foreach ($paidPayments as $payment) {
-            $paidLookup[$payment->fpk_member_id][$payment->period_id] = (int) $payment->amount;
-        }
-
-        $totalPeriods = $periods->count();
-        $duesStatus = $request->string('dues_status')->toString();
-
-        $matrixRows = $members->map(function (FpkMember $member) use ($paidLookup, $totalPeriods): array {
-            $memberPaid = $paidLookup[$member->id] ?? [];
-            $paidCount = count($memberPaid);
-
-            return [
-                'member' => $member,
-                'paid_periods' => $memberPaid,
-                'paid_count' => $paidCount,
-                'unpaid_count' => max(0, $totalPeriods - $paidCount),
-                'paid_total' => array_sum($memberPaid),
-            ];
-        })->when($duesStatus === 'complete', fn ($col) => $col->filter(fn (array $row) => $totalPeriods > 0 && $row['unpaid_count'] === 0))
-            ->when($duesStatus === 'arrears', fn ($col) => $col->filter(fn (array $row) => $row['unpaid_count'] > 0))
-            ->values();
-
+        $periods = $matrix['periods'];
+        $periodGroups = $matrix['period_groups'];
+        $matrixRows = $matrix['matrix_rows'];
+        $generations = $matrix['generations'];
         $defaultDuesAmount = CashDuesPeriod::DEFAULT_AMOUNT;
-        $generations = FpkMember::query()
-            ->select('generation')
-            ->distinct()
-            ->orderByDesc('generation')
-            ->pluck('generation')
-            ->all() ?: [3, 2, 1];
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -118,6 +74,7 @@ class FinanceTransparencyController extends Controller
             'entries',
             'categories',
             'periods',
+            'periodGroups',
             'matrixRows',
             'defaultDuesAmount',
             'generations'

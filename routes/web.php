@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Finance\CashDuesController;
 use App\Http\Controllers\Finance\FinanceCategoryController;
 use App\Http\Controllers\Finance\FinanceEntryController;
+use App\Http\Controllers\Finance\FinanceImportController;
 use App\Http\Controllers\Finance\FinanceReportController;
 use App\Http\Controllers\Finance\FinanceTransparencyController;
 use App\Http\Controllers\ProfileController;
@@ -91,6 +92,7 @@ Route::middleware(['auth', 'role:superadmin,admin,bendahara,viewer'])->prefix('f
 Route::middleware(['auth', 'role:superadmin,bendahara'])->prefix('finance')->name('finance.')->group(function () {
     Route::post('/entries', [FinanceEntryController::class, 'store'])->name('entries.store');
     Route::post('/entries/{entry}/reverse', [FinanceEntryController::class, 'reverse'])->name('entries.reverse');
+    Route::post('/import-xlsx', [FinanceImportController::class, 'store'])->name('import-xlsx.store');
 
     Route::post('/categories', [FinanceCategoryController::class, 'store'])->name('categories.store');
     Route::put('/categories/{category}', [FinanceCategoryController::class, 'update'])->name('categories.update');

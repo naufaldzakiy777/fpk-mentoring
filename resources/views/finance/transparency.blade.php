@@ -9,6 +9,8 @@
 
 @php
     $canManageFinance = auth()->user()?->canManageFinance() === true;
+    $carryOver = (int) ($summary['carry_over_balance'] ?? 0);
+    $periodLabel = $summary['operational_period_label'] ?? null;
     $ledgerFilterCount = collect(['search', 'type', 'category_id', 'date_from', 'date_to'])
         ->filter(fn ($k) => request()->filled($k))->count();
     $matrixFilterCount = collect(['generation', 'dues_status', 'member_search'])
@@ -18,15 +20,23 @@
 <section aria-labelledby="transparency-summary-heading"
          class="grid lg:grid-cols-12 gap-4 sm:gap-6 fpk-enter">
     <div class="lg:col-span-5 fpk-liquid-glass rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4 text-left">
-        <div class="space-y-2">
+        <div class="space-y-2.5">
             <h2 id="transparency-summary-heading" class="text-sm font-semibold text-neutral-600 dark:text-neutral-400">
                 Saldo Kas Akhir
             </h2>
             <p class="text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums {{ $summary['current_balance'] < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-[#0a0a0a] dark:text-[#fafafa]' }}">
                 Rp {{ number_format($summary['current_balance'], 0, ',', '.') }}
             </p>
+            @if ($carryOver > 0)
+                <div class="fpk-subcard px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <span class="font-medium text-neutral-600 dark:text-neutral-400">Saldo Awal (Carry-Over)</span>
+                    <span class="font-bold tabular-nums text-[#0a0a0a] dark:text-[#fafafa]">
+                        Rp {{ number_format($carryOver, 0, ',', '.') }}
+                    </span>
+                </div>
+            @endif
             <p class="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed max-w-prose">
-                Dihitung langsung dari seluruh catatan buku besar yang bersifat permanen. Transaksi yang dibatalkan selalu dicatat dengan entri koreksi pembalik.
+                Dihitung transparan dari Saldo Awal Carry-Over ditambah pemasukan kas aktual dikurangi total pengeluaran buku besar permanen.
             </p>
         </div>
 
@@ -49,14 +59,16 @@
     <div class="lg:col-span-7 grid sm:grid-cols-2 gap-4 sm:gap-6">
         <div class="fpk-card p-5 sm:p-6 text-left flex flex-col justify-between gap-3">
             <div class="space-y-1.5">
-                <p class="text-sm font-semibold text-neutral-600 dark:text-neutral-400">Total Pemasukan</p>
+                <p class="text-sm font-semibold text-neutral-600 dark:text-neutral-400">
+                    Pemasukan Kas{{ $periodLabel ? ' ('.$periodLabel.')' : '' }}
+                </p>
                 <p class="text-2xl sm:text-3xl font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">
                     +Rp {{ number_format($summary['net_income'], 0, ',', '.') }}
                 </p>
             </div>
             <div class="text-xs text-neutral-600 dark:text-neutral-400 space-y-1.5 pt-3 border-t border-[#e5e5e5] dark:border-white/10">
                 <div class="flex justify-between gap-2">
-                    <span>Pemasukan kotor</span>
+                    <span>Pemasukan operasional kotor</span>
                     <span class="font-semibold tabular-nums text-[#0a0a0a] dark:text-[#fafafa]">Rp {{ number_format($summary['gross_income'], 0, ',', '.') }}</span>
                 </div>
                 <div class="flex justify-between gap-2">
@@ -436,131 +448,13 @@
         </search>
     </div>
 
-    @if ($periods->isEmpty())
-        <div class="p-6 text-left space-y-1">
-            <p class="text-sm font-semibold text-[#0a0a0a] dark:text-[#fafafa]">Belum ada periode kas mingguan yang dibuka.</p>
-            <p class="text-xs text-neutral-600 dark:text-neutral-400">
-                Setelah bendahara membuka periode kas mingguan <span class="tabular-nums">Rp {{ number_format($defaultDuesAmount, 0, ',', '.') }}</span>, status lunas dan belum bayar setiap anggota akan tampil di matriks ini.
-            </p>
-        </div>
-    @else
-        {{-- Mobile vertical member dues cards (< md) --}}
-        <div class="md:hidden divide-y divide-black/[0.08] dark:divide-white/10 text-left">
-            @forelse ($matrixRows as $row)
-                @php $m = $row['member']; @endphp
-                <article class="p-4 space-y-3">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="text-sm font-bold text-[#0a0a0a] dark:text-[#fafafa]">{{ $m->name }}</p>
-                            <p class="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
-                                Generasi {{ $m->generation }} &middot; {{ $m->division ?: ($m->position ?: 'Pengurus') }}
-                            </p>
-                        </div>
-                        <div class="text-right shrink-0">
-                            <p class="text-xs font-bold tabular-nums text-[#0a0a0a] dark:text-[#fafafa]">
-                                {{ $row['paid_count'] }}/{{ $periods->count() }} pekan
-                            </p>
-                            <p class="text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-                                Rp {{ number_format($row['paid_total'], 0, ',', '.') }}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap gap-1.5">
-                        @foreach ($periods as $period)
-                            @php $paid = array_key_exists($period->id, $row['paid_periods']); @endphp
-                            <a href="{{ route('finance.cash-dues.show', $period) }}"
-                               class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors
-                                      {{ $paid
-                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-500/12 dark:text-emerald-300 dark:border-emerald-500/30'
-                                            : 'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-500/12 dark:text-rose-300 dark:border-rose-500/30' }}">
-                                <span class="truncate max-w-[10rem]">{{ $period->name }}</span>
-                                <span aria-hidden="true">&middot;</span>
-                                <span>{{ $paid ? 'Lunas' : 'Belum' }}</span>
-                            </a>
-                        @endforeach
-                    </div>
-                </article>
-            @empty
-                <div class="p-5 space-y-1">
-                    <p class="text-sm font-semibold text-[#0a0a0a] dark:text-[#fafafa]">Tidak ada anggota yang sesuai filter matriks.</p>
-                    <p class="text-xs text-neutral-600 dark:text-neutral-400">Ubah pilihan generasi, status pelunasan, atau kata kunci nama anggota.</p>
-                </div>
-            @endforelse
-        </div>
-
-        {{-- Desktop matrix table (>= md) --}}
-        <div tabindex="0" role="region" aria-labelledby="transparency-matrix-title" class="hidden md:block overflow-x-auto">
-            <table class="w-full text-sm text-left border-collapse">
-                <thead>
-                    <tr class="fpk-table-head">
-                        <th scope="col" class="sticky left-0 z-10 bg-[#f5f5f5] dark:bg-[#141414] px-5 py-3.5 min-w-56 border-r border-[#e5e5e5] dark:border-white/10">
-                            Anggota FPK
-                        </th>
-                        <th scope="col" class="px-4 py-3.5 whitespace-nowrap">Rekap Lunas</th>
-                        @foreach ($periods as $period)
-                            <th scope="col" class="px-3.5 py-3.5 whitespace-nowrap text-left">
-                                <a href="{{ route('finance.cash-dues.show', $period) }}" class="hover:underline text-[#0a0a0a] dark:text-[#fafafa] block">
-                                    {{ $period->name }}
-                                </a>
-                                <span class="block text-[11px] font-normal tabular-nums text-neutral-600 dark:text-neutral-400">
-                                    {{ $period->period_date?->format('d M') }} &middot; Rp {{ number_format($period->amount, 0, ',', '.') }}
-                                </span>
-                            </th>
-                        @endforeach
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-[#e5e5e5] dark:divide-white/10">
-                    @forelse ($matrixRows as $row)
-                        @php $m = $row['member']; @endphp
-                        <tr class="hover:bg-[#f5f5f5]/80 dark:hover:bg-white/[0.03] transition-colors">
-                            <th scope="row" class="sticky left-0 z-10 bg-white dark:bg-[#0e0e0e] px-5 py-3 font-normal border-r border-[#e5e5e5] dark:border-white/10">
-                                <p class="font-semibold text-[#0a0a0a] dark:text-[#fafafa]">{{ $m->name }}</p>
-                                <p class="text-xs text-neutral-600 dark:text-neutral-400">
-                                    Generasi {{ $m->generation }} &middot; {{ $m->division ?: ($m->position ?: 'Pengurus') }}
-                                </p>
-                            </th>
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <p class="text-xs font-bold tabular-nums text-[#0a0a0a] dark:text-[#fafafa]">
-                                    {{ $row['paid_count'] }}/{{ $periods->count() }} pekan
-                                </p>
-                                <p class="text-xs tabular-nums text-emerald-700 dark:text-emerald-400">
-                                    Rp {{ number_format($row['paid_total'], 0, ',', '.') }}
-                                </p>
-                            </td>
-                            @foreach ($periods as $period)
-                                @php $paid = array_key_exists($period->id, $row['paid_periods']); @endphp
-                                <td class="px-3.5 py-3 whitespace-nowrap">
-                                    @if ($paid)
-                                        <span class="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-500/12 dark:text-emerald-300 dark:border-emerald-500/30">
-                                            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-                                            </svg>
-                                            <span>Lunas</span>
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-500/12 dark:text-rose-300 dark:border-rose-500/30">
-                                            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01"/>
-                                            </svg>
-                                            <span>Belum</span>
-                                        </span>
-                                    @endif
-                                </td>
-                            @endforeach
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="{{ 2 + $periods->count() }}" class="px-5 py-10 text-left">
-                                <p class="text-sm font-semibold text-[#0a0a0a] dark:text-[#fafafa]">Tidak ada anggota yang sesuai filter matriks.</p>
-                                <p class="text-xs text-neutral-600 dark:text-neutral-400 mt-1">Ubah pilihan generasi, status pelunasan, atau kata kunci nama anggota.</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    @endif
+    @include('finance.partials.cash-dues-matrix', [
+        'periodGroups' => $periodGroups,
+        'periods' => $periods,
+        'matrixRows' => $matrixRows,
+        'defaultDuesAmount' => $defaultDuesAmount,
+        'titleId' => 'transparency-matrix-title',
+    ])
 </section>
 
 @include('finance.partials.receipt-modal')

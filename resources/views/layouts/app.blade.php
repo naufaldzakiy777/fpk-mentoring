@@ -44,6 +44,7 @@
 
         <main class="flex-1 px-4 pt-5 pb-36 sm:px-6 sm:pt-6 lg:px-8 lg:pt-6 lg:pb-10 space-y-6 lg:space-y-7 max-w-7xl w-full mx-auto">
             @include('layouts.partials.flash')
+            @include('layouts.partials.personal-dues-arrears')
             @yield('content')
         </main>
 

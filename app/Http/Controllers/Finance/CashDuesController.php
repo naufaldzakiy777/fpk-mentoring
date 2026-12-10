@@ -43,7 +43,25 @@ class CashDuesController extends Controller
             ]);
         }
 
-        return view('finance.cash-dues.index', compact('activeMembersCount', 'periods'));
+        $matrix = $this->cashDuesService->buildMonthlyGroupedMatrix(
+            $request->filled('generation') ? (int) $request->input('generation') : null,
+            $request->string('dues_status')->toString() ?: null,
+            $request->string('member_search')->toString() ?: null
+        );
+
+        $matrixPeriods = $matrix['periods'];
+        $periodGroups = $matrix['period_groups'];
+        $matrixRows = $matrix['matrix_rows'];
+        $generations = $matrix['generations'];
+
+        return view('finance.cash-dues.index', compact(
+            'activeMembersCount',
+            'periods',
+            'matrixPeriods',
+            'periodGroups',
+            'matrixRows',
+            'generations'
+        ));
     }
 
     public function store(CashDuesPeriodRequest $request)

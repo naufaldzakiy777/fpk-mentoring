@@ -24,6 +24,27 @@ class FinanceLedgerService
         'image/webp' => 'webp',
     ];
 
+    public function ensureOpeningBalanceCategory(): FinanceCategory
+    {
+        $category = FinanceCategory::firstOrCreate(
+            ['code' => FinanceCategory::SALDO_AWAL_CODE],
+            [
+                'slug' => FinanceCategory::SALDO_AWAL_SLUG,
+                'name' => 'Saldo Awal / Carry-Over',
+                'type' => 'income',
+                'description' => 'Saldo kas carry-over dari periode sebelumnya (menambah saldo akhir tanpa mendistorsi pemasukan operasional).',
+                'is_system' => true,
+                'is_active' => true,
+            ]
+        );
+
+        if (! $category->is_active) {
+            $category->update(['is_active' => true]);
+        }
+
+        return $category;
+    }
+
     public function recordEntry(array $data, User $actor, ?UploadedFile $receipt = null): FinanceEntry
     {
         $type = (string) ($data['type'] ?? '');

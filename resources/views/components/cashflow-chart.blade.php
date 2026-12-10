@@ -51,7 +51,7 @@
                 Perbandingan Pemasukan vs Pengeluaran
             </h3>
             <p class="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5"
-               x-text="period === 'weekly' ? 'Arus kas 6 pekan terakhir dari buku besar' : 'Arus kas 6 bulan terakhir dari buku besar'"></p>
+               x-text="period === 'weekly' ? 'Arus kas operasional 6 pekan (tanpa saldo awal carry-over)' : 'Arus kas operasional 6 bulan (tanpa saldo awal carry-over)'"></p>
         </div>
 
         {{-- Sliding glass pill period switcher --}}
@@ -138,13 +138,13 @@
                                 :aria-label="item.range + ': Pemasukan ' + formatRp(item.income) + ', Pengeluaran ' + formatRp(item.expense)"
                                 class="group flex flex-col items-center gap-2 rounded-xl py-1.5 px-0.5 transition-colors focus-visible:outline-2"
                                 :class="activeIndex === idx ? 'bg-black/[0.04] dark:bg-white/[0.06]' : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'">
-                            <div class="h-40 sm:h-48 w-full flex items-end justify-center gap-1 sm:gap-1.5 px-0.5">
+                            <div class="h-40 sm:h-48 w-full flex items-end justify-center gap-1 sm:gap-2 px-0.5">
                                 {{-- Income glass bar --}}
-                                <div class="w-4 sm:w-6 max-w-[46%] rounded-t-xl fpk-bar-income fpk-bar-grow transition-opacity"
+                                <div class="w-5 sm:w-7 max-w-[46%] rounded-t-xl fpk-bar-income fpk-bar-grow transition-opacity"
                                      :class="activeIndex !== null && activeIndex !== idx ? 'opacity-45' : 'opacity-100'"
                                      :style="`height: ${barHeight(item.income)}; --bar-delay: ${idx * 45}ms`"></div>
                                 {{-- Expense glass bar --}}
-                                <div class="w-4 sm:w-6 max-w-[46%] rounded-t-xl fpk-bar-expense fpk-bar-grow transition-opacity"
+                                <div class="w-5 sm:w-7 max-w-[46%] rounded-t-xl fpk-bar-expense fpk-bar-grow transition-opacity"
                                      :class="activeIndex !== null && activeIndex !== idx ? 'opacity-45' : 'opacity-100'"
                                      :style="`height: ${barHeight(item.expense)}; --bar-delay: ${idx * 45 + 35}ms`"></div>
                             </div>

@@ -602,6 +602,29 @@ dialog[open]::backdrop {
     }
 }
 
+/* Viewport-aware glass popover with progressive @supports anchor positioning */
+[popover].fpk-popover {
+    overflow: visible;
+    padding: 0;
+}
+
+@supports (position-area: block-end) {
+    [popover].fpk-popover {
+        inset: auto;
+        margin: 0.5rem 0 0 0;
+        position-area: block-end span-inline-start;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
+}
+
+@supports not (position-area: block-end) {
+    [popover].fpk-popover {
+        position: fixed;
+        inset: 4.5rem 1rem auto auto;
+        margin: 0;
+    }
+}
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';

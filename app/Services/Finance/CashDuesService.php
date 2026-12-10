@@ -241,4 +241,251 @@ class CashDuesService
             return $payment->fresh(['fpkMember', 'financeEntry', 'reversalEntry', 'reverser:id,name']);
         });
     }
+
+    /**
+     * Compute personal weekly cash dues arrears strictly for the authenticated user's linked active FpkMember.
+     * Never exposes data belonging to any other member.
+     *
+     * @return array{
+     *   has_arrears: bool,
+     *   member_id: ?int,
+     *   member_name: ?string,
+     *   unpaid_weeks_count: int,
+     *   total_arrears_amount: int,
+     *   formatted_total_arrears: string,
+     *   unpaid_periods: list<array{
+     *     id: int,
+     *     name: string,
+     *     period_date: ?string,
+     *     due_date: ?string,
+     *     amount: int,
+     *     formatted_amount: string,
+     *     status: string
+     *   }>
+     * }
+     */
+    public function getPersonalArrearsForUser(?User $user): array
+    {
+        if (! $user) {
+            return self::emptyPersonalArrears();
+        }
+
+        $member = FpkMember::query()
+            ->active()
+            ->where('user_id', $user->id)
+            ->first(['id', 'name', 'user_id', 'is_active']);
+
+        if (! $member) {
+            return self::emptyPersonalArrears();
+        }
+
+        $unpaidPeriods = CashDuesPeriod::query()
+            ->whereDoesntHave('payments', function ($query) use ($member): void {
+                $query->where('fpk_member_id', $member->id)
+                    ->where('status', 'paid');
+            })
+            ->orderBy('period_date')
+            ->orderBy('id')
+            ->get(['id', 'name', 'period_date', 'due_date', 'amount', 'status']);
+
+        $unpaidWeeksCount = $unpaidPeriods->count();
+        $totalArrearsAmount = (int) $unpaidPeriods->sum('amount');
+
+        if ($unpaidWeeksCount === 0) {
+            return [
+                'has_arrears' => false,
+                'member_id' => $member->id,
+                'member_name' => $member->name,
+                'unpaid_weeks_count' => 0,
+                'total_arrears_amount' => 0,
+                'formatted_total_arrears' => 'Rp 0',
+                'unpaid_periods' => [],
+            ];
+        }
+
+        return [
+            'has_arrears' => true,
+            'member_id' => $member->id,
+            'member_name' => $member->name,
+            'unpaid_weeks_count' => $unpaidWeeksCount,
+            'total_arrears_amount' => $totalArrearsAmount,
+            'formatted_total_arrears' => 'Rp '.number_format($totalArrearsAmount, 0, ',', '.'),
+            'unpaid_periods' => $unpaidPeriods->map(fn (CashDuesPeriod $period): array => [
+                'id' => $period->id,
+                'name' => $period->name,
+                'period_date' => $period->period_date?->format('Y-m-d'),
+                'due_date' => $period->due_date?->format('Y-m-d'),
+                'amount' => (int) $period->amount,
+                'formatted_amount' => 'Rp '.number_format((int) $period->amount, 0, ',', '.'),
+                'status' => $period->status,
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * @return array{
+     *   has_arrears: bool,
+     *   member_id: ?int,
+     *   member_name: ?string,
+     *   unpaid_weeks_count: int,
+     *   total_arrears_amount: int,
+     *   formatted_total_arrears: string,
+     *   unpaid_periods: list<never>
+     * }
+     */
+    public static function emptyPersonalArrears(): array
+    {
+        return [
+            'has_arrears' => false,
+            'member_id' => null,
+            'member_name' => null,
+            'unpaid_weeks_count' => 0,
+            'total_arrears_amount' => 0,
+            'formatted_total_arrears' => 'Rp 0',
+            'unpaid_periods' => [],
+        ];
+    }
+
+    /**
+     * Build monthly-grouped weekly cash dues matrix (Juli, Agustus, September, Oktober, ...)
+     * with automatic paid weeks count, paid nominal total, and arrears nominal total per member.
+     *
+     * @return array{
+     *   periods: \Illuminate\Support\Collection<int, CashDuesPeriod>,
+     *   period_groups: list<array{
+     *     key: string,
+     *     month_name: string,
+     *     short_month: string,
+     *     year: int,
+     *     label: string,
+     *     periods: list<array{period: CashDuesPeriod, week_label: string, week_number: int}>
+     *   }>,
+     *   matrix_rows: \Illuminate\Support\Collection<int, array{
+     *     member: FpkMember,
+     *     paid_periods: array<int, int>,
+     *     paid_count: int,
+     *     unpaid_count: int,
+     *     paid_total: int,
+     *     arrears_total: int
+     *   }>,
+     *   generations: list<int>
+     * }
+     */
+    public function buildMonthlyGroupedMatrix(?int $generation = null, ?string $duesStatus = null, ?string $memberSearch = null): array
+    {
+        $monthNamesFull = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $monthNamesShort = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
+            7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+        ];
+
+        $periods = CashDuesPeriod::query()
+            ->orderBy('period_date')
+            ->orderBy('id')
+            ->get();
+
+        $members = FpkMember::query()
+            ->active()
+            ->when($generation !== null, fn ($q) => $q->where('generation', $generation))
+            ->when($memberSearch !== null && trim($memberSearch) !== '', function ($q) use ($memberSearch) {
+                $term = '%'.trim($memberSearch).'%';
+                $q->where(fn ($sub) => $sub
+                    ->where('name', 'like', $term)
+                    ->orWhere('position', 'like', $term)
+                    ->orWhere('division', 'like', $term));
+            })
+            ->orderByDesc('generation')
+            ->orderBy('name')
+            ->get();
+
+        $paidPayments = $periods->isNotEmpty() && $members->isNotEmpty()
+            ? CashDuesPayment::query()
+                ->whereIn('period_id', $periods->pluck('id'))
+                ->whereIn('fpk_member_id', $members->pluck('id'))
+                ->where('status', 'paid')
+                ->get(['period_id', 'fpk_member_id', 'amount'])
+            : collect();
+
+        $paidLookup = [];
+        foreach ($paidPayments as $payment) {
+            $paidLookup[$payment->fpk_member_id][$payment->period_id] = (int) $payment->amount;
+        }
+
+        $periodGroupsMap = [];
+        foreach ($periods as $period) {
+            $date = $period->period_date;
+            $monthNum = $date ? (int) $date->month : 0;
+            $yearNum = $date ? (int) $date->year : 0;
+            $groupKey = $date ? $date->format('Y-m') : 'other';
+
+            if (! isset($periodGroupsMap[$groupKey])) {
+                $monthFull = $monthNamesFull[$monthNum] ?? 'Lainnya';
+                $monthShort = $monthNamesShort[$monthNum] ?? 'Lain';
+                $periodGroupsMap[$groupKey] = [
+                    'key' => $groupKey,
+                    'month_name' => $monthFull,
+                    'short_month' => $monthShort,
+                    'year' => $yearNum,
+                    'label' => $yearNum > 0 ? "{$monthFull} {$yearNum}" : $monthFull,
+                    'periods' => [],
+                ];
+            }
+
+            $fallbackIndex = count($periodGroupsMap[$groupKey]['periods']) + 1;
+            $weekNumber = $fallbackIndex;
+            if (preg_match('/pekan\s*(?:ke-?)?\s*(\d+)/i', $period->name, $m)) {
+                $weekNumber = (int) $m[1];
+            } elseif (preg_match('/minggu\s*(?:ke-?)?\s*(\d+)/i', $period->name, $m)) {
+                $weekNumber = (int) $m[1];
+            }
+
+            $periodGroupsMap[$groupKey]['periods'][] = [
+                'period' => $period,
+                'week_label' => 'P'.$weekNumber,
+                'week_number' => $weekNumber,
+            ];
+        }
+
+        $totalPeriods = $periods->count();
+
+        $matrixRows = $members->map(function (FpkMember $member) use ($paidLookup, $periods, $totalPeriods): array {
+            $memberPaid = $paidLookup[$member->id] ?? [];
+            $paidCount = count($memberPaid);
+            $arrearsTotal = 0;
+
+            foreach ($periods as $period) {
+                if (! array_key_exists($period->id, $memberPaid)) {
+                    $arrearsTotal += (int) $period->amount;
+                }
+            }
+
+            return [
+                'member' => $member,
+                'paid_periods' => $memberPaid,
+                'paid_count' => $paidCount,
+                'unpaid_count' => max(0, $totalPeriods - $paidCount),
+                'paid_total' => array_sum($memberPaid),
+                'arrears_total' => $arrearsTotal,
+            ];
+        })->when($duesStatus === 'complete', fn ($col) => $col->filter(fn (array $row) => $totalPeriods > 0 && $row['unpaid_count'] === 0))
+            ->when($duesStatus === 'arrears', fn ($col) => $col->filter(fn (array $row) => $row['unpaid_count'] > 0))
+            ->values();
+
+        $generations = FpkMember::query()
+            ->select('generation')
+            ->distinct()
+            ->orderByDesc('generation')
+            ->pluck('generation')
+            ->all() ?: [3, 2, 1];
+
+        return [
+            'periods' => $periods,
+            'period_groups' => array_values($periodGroupsMap),
+            'matrix_rows' => $matrixRows,
+            'generations' => $generations,
+        ];
+    }
 }

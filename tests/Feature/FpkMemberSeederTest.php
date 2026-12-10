@@ -92,7 +92,7 @@ class FpkMemberSeederTest extends TestCase
 
         $this->assertSame(46, FpkMember::count());
         $this->assertSame(19, FpkMember::active()->count());
-        $this->assertSame(11, FinanceCategory::count());
+        $this->assertSame(15, FinanceCategory::count());
 
         $this->assertSame(0, MentoringSession::count());
         $this->assertSame(0, Attendance::count());

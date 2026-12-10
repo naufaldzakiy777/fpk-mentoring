@@ -43,26 +43,54 @@ class FinanceReportService
             $openingBuckets = $this->aggregateBuckets(
                 DB::table('finance_entries as e')
                     ->leftJoin('finance_entries as rev', 'e.reverses_entry_id', '=', 'rev.id')
+                    ->join('finance_categories as c', 'e.category_id', '=', 'c.id')
                     ->whereDate('e.entry_date', '<', $filters['date_from'])
             );
-            $openingBalance = $openingBuckets['net_change'];
+            $openingBalance = $openingBuckets['total_net_change'];
         }
+
+        $openingBalance += $filtered['carry_over_balance'];
 
         $hasDimensionFilter = ! empty($filters['type']) || ! empty($filters['category_id']) || ! empty($filters['search']);
         if (! $hasDimensionFilter && ! empty($filters['date_to'])) {
             $closingBuckets = $this->aggregateBuckets(
                 DB::table('finance_entries as e')
                     ->leftJoin('finance_entries as rev', 'e.reverses_entry_id', '=', 'rev.id')
+                    ->join('finance_categories as c', 'e.category_id', '=', 'c.id')
                     ->whereDate('e.entry_date', '<=', $filters['date_to'])
             );
-            $closingBalance = $closingBuckets['net_change'];
+            $closingBalance = $closingBuckets['total_net_change'];
         } else {
             $closingBalance = $openingBalance + $filtered['net_change'];
+        }
+
+        $operationalBounds = $this->baseLedgerQuery($filters)
+            ->where('c.code', '!=', FinanceCategory::SALDO_AWAL_CODE)
+            ->selectRaw('MIN(e.entry_date) as min_date, MAX(e.entry_date) as max_date')
+            ->first();
+
+        $operationalPeriodLabel = null;
+        if (! empty($operationalBounds?->min_date) && ! empty($operationalBounds?->max_date)) {
+            $monthShort = [
+                1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
+                7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+            ];
+            $minDate = CarbonImmutable::parse((string) $operationalBounds->min_date);
+            $maxDate = CarbonImmutable::parse((string) $operationalBounds->max_date);
+            if ($minDate->format('Y-m') === $maxDate->format('Y-m')) {
+                $operationalPeriodLabel = $monthShort[$minDate->month].' '.$minDate->year;
+            } elseif ($minDate->year === $maxDate->year) {
+                $operationalPeriodLabel = $monthShort[$minDate->month].'–'.$monthShort[$maxDate->month].' '.$maxDate->year;
+            } else {
+                $operationalPeriodLabel = $monthShort[$minDate->month].' '.$minDate->year.'–'.$monthShort[$maxDate->month].' '.$maxDate->year;
+            }
         }
 
         return [
             'current_balance' => $this->ledgerService->currentBalance(),
             'opening_balance' => $openingBalance,
+            'carry_over_balance' => $filtered['carry_over_balance'],
+            'operational_period_label' => $operationalPeriodLabel,
             'gross_income' => $filtered['gross_income'],
             'income_reversal' => $filtered['income_reversal'],
             'net_income' => $filtered['net_income'],
@@ -82,6 +110,27 @@ class FinanceReportService
     public function cashflowChartSeries(int $weeks = 6, int $months = 6): array
     {
         $now = CarbonImmutable::now();
+
+        $latestOperationalDateRaw = DB::table('finance_entries as e')
+            ->join('finance_categories as c', 'e.category_id', '=', 'c.id')
+            ->where('c.code', '!=', FinanceCategory::SALDO_AWAL_CODE)
+            ->max('e.entry_date');
+
+        $weekAnchor = $now;
+        $monthAnchor = $now;
+        if (! empty($latestOperationalDateRaw)) {
+            $latestOpDate = CarbonImmutable::parse((string) $latestOperationalDateRaw);
+            $defaultEarliestWeek = $now->startOfWeek(CarbonImmutable::MONDAY)->subWeeks($weeks - 1);
+            if ($latestOpDate->lt($defaultEarliestWeek)) {
+                $weekAnchor = $latestOpDate;
+            }
+
+            $defaultEarliestMonth = $now->startOfMonth()->subMonths($months - 1);
+            if ($latestOpDate->lt($defaultEarliestMonth)) {
+                $monthAnchor = $latestOpDate;
+            }
+        }
+
         $weekBuckets = [];
         $monthBuckets = [];
 
@@ -94,7 +143,7 @@ class FinanceReportService
             7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
         ];
 
-        $currentWeekStart = $now->startOfWeek(CarbonImmutable::MONDAY);
+        $currentWeekStart = $weekAnchor->startOfWeek(CarbonImmutable::MONDAY);
         for ($i = $weeks - 1; $i >= 0; $i--) {
             $start = $currentWeekStart->subWeeks($i);
             $end = $start->endOfWeek(CarbonImmutable::SUNDAY);
@@ -112,7 +161,7 @@ class FinanceReportService
             ];
         }
 
-        $currentMonthStart = $now->startOfMonth();
+        $currentMonthStart = $monthAnchor->startOfMonth();
         for ($i = $months - 1; $i >= 0; $i--) {
             $start = $currentMonthStart->subMonths($i);
             $key = $start->format('Y-m');
@@ -133,6 +182,8 @@ class FinanceReportService
 
         $rows = DB::table('finance_entries as e')
             ->leftJoin('finance_entries as rev', 'e.reverses_entry_id', '=', 'rev.id')
+            ->join('finance_categories as c', 'e.category_id', '=', 'c.id')
+            ->where('c.code', '!=', FinanceCategory::SALDO_AWAL_CODE)
             ->whereDate('e.entry_date', '>=', $since->toDateString())
             ->select([
                 'e.entry_date',
@@ -234,7 +285,6 @@ class FinanceReportService
     public function categoryBreakdown(array $filters = []): Collection
     {
         $rows = $this->baseLedgerQuery($filters)
-            ->join('finance_categories as c', 'e.category_id', '=', 'c.id')
             ->selectRaw("
                 c.id as category_id,
                 c.code as code,
@@ -397,6 +447,7 @@ class FinanceReportService
     {
         return DB::table('finance_entries as e')
             ->leftJoin('finance_entries as rev', 'e.reverses_entry_id', '=', 'rev.id')
+            ->join('finance_categories as c', 'e.category_id', '=', 'c.id')
             ->when(! empty($filters['date_from']), fn ($q) => $q->whereDate('e.entry_date', '>=', $filters['date_from']))
             ->when(! empty($filters['date_to']), fn ($q) => $q->whereDate('e.entry_date', '<=', $filters['date_to']))
             ->when(! empty($filters['type']), fn ($q) => $q->where('e.type', $filters['type']))
@@ -409,13 +460,19 @@ class FinanceReportService
 
     private function aggregateBuckets(QueryBuilder $query): array
     {
+        $carryCode = FinanceCategory::SALDO_AWAL_CODE;
+
         $row = $query->selectRaw("
             COUNT(e.id) as entry_count,
-            COALESCE(SUM(CASE WHEN e.type = 'income' THEN e.amount ELSE 0 END), 0) as gross_income,
-            COALESCE(SUM(CASE WHEN e.type = 'reversal' AND rev.type = 'income' THEN e.amount ELSE 0 END), 0) as income_reversal,
+            COALESCE(SUM(CASE WHEN e.type = 'income' AND c.code = ? THEN e.amount ELSE 0 END), 0) as carry_over_gross,
+            COALESCE(SUM(CASE WHEN e.type = 'reversal' AND rev.type = 'income' AND c.code = ? THEN e.amount ELSE 0 END), 0) as carry_over_reversal,
+            COALESCE(SUM(CASE WHEN e.type = 'income' AND c.code <> ? THEN e.amount ELSE 0 END), 0) as gross_income,
+            COALESCE(SUM(CASE WHEN e.type = 'reversal' AND rev.type = 'income' AND c.code <> ? THEN e.amount ELSE 0 END), 0) as income_reversal,
             COALESCE(SUM(CASE WHEN e.type = 'expense' THEN e.amount ELSE 0 END), 0) as gross_expense,
             COALESCE(SUM(CASE WHEN e.type = 'reversal' AND rev.type = 'expense' THEN e.amount ELSE 0 END), 0) as expense_reversal
-        ")->first();
+        ", [$carryCode, $carryCode, $carryCode, $carryCode])->first();
+
+        $carryOverBalance = (int) $row->carry_over_gross - (int) $row->carry_over_reversal;
 
         $grossIncome = (int) $row->gross_income;
         $incomeReversal = (int) $row->income_reversal;
@@ -424,16 +481,19 @@ class FinanceReportService
         $grossExpense = (int) $row->gross_expense;
         $expenseReversal = (int) $row->expense_reversal;
         $netExpense = $grossExpense - $expenseReversal;
+        $netChange = $netIncome - $netExpense;
 
         return [
             'entry_count' => (int) $row->entry_count,
+            'carry_over_balance' => $carryOverBalance,
             'gross_income' => $grossIncome,
             'income_reversal' => $incomeReversal,
             'net_income' => $netIncome,
             'gross_expense' => $grossExpense,
             'expense_reversal' => $expenseReversal,
             'net_expense' => $netExpense,
-            'net_change' => $netIncome - $netExpense,
+            'net_change' => $netChange,
+            'total_net_change' => $carryOverBalance + $netChange,
         ];
     }
 }

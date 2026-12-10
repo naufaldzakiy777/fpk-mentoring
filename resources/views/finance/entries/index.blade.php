@@ -9,6 +9,8 @@
 
 @php
     $canManage = auth()->user()?->canManageFinance() === true;
+    $carryOver = (int) ($summary['carry_over_balance'] ?? 0);
+    $periodLabel = $summary['operational_period_label'] ?? null;
     $hasCreateErrors = $errors->hasAny(['type', 'category_id', 'amount', 'entry_date', 'description', 'receipt']);
     $initialType = old('type', 'income');
     $entriesFilterCount = collect(['search', 'type', 'category_id', 'date_from', 'date_to'])
@@ -62,21 +64,31 @@
 
     <section aria-labelledby="entries-summary-heading" class="fpk-liquid-glass rounded-3xl p-5 sm:p-6 fpk-enter">
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-            <div class="grid sm:grid-cols-3 gap-4 sm:gap-6 flex-1 text-left">
+            <div class="grid sm:grid-cols-2 {{ $carryOver > 0 ? 'lg:grid-cols-4' : 'lg:grid-cols-3' }} gap-4 sm:gap-5 flex-1 text-left">
                 <div>
-                    <h2 id="entries-summary-heading" class="text-xs font-semibold text-neutral-600 dark:text-neutral-400">Saldo Kas Saat Ini</h2>
+                    <h2 id="entries-summary-heading" class="text-xs font-semibold text-neutral-600 dark:text-neutral-400">Saldo Kas Akhir</h2>
                     <p class="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums {{ $balance < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-[#0a0a0a] dark:text-[#fafafa]' }}">
                         Rp {{ number_format($balance, 0, ',', '.') }}
                     </p>
                 </div>
+                @if ($carryOver > 0)
+                    <div>
+                        <p class="text-xs font-semibold text-neutral-600 dark:text-neutral-400">Saldo Awal (Carry-Over)</p>
+                        <p class="mt-1 text-xl font-bold tabular-nums text-[#0a0a0a] dark:text-[#fafafa]">
+                            Rp {{ number_format($carryOver, 0, ',', '.') }}
+                        </p>
+                    </div>
+                @endif
                 <div>
-                    <p class="text-xs font-semibold text-neutral-600 dark:text-neutral-400">Pemasukan Bersih</p>
+                    <p class="text-xs font-semibold text-neutral-600 dark:text-neutral-400">
+                        Pemasukan Kas{{ $periodLabel ? ' ('.$periodLabel.')' : '' }}
+                    </p>
                     <p class="mt-1 text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                         +Rp {{ number_format($summary['net_income'], 0, ',', '.') }}
                     </p>
                 </div>
                 <div>
-                    <p class="text-xs font-semibold text-neutral-600 dark:text-neutral-400">Pengeluaran Bersih</p>
+                    <p class="text-xs font-semibold text-neutral-600 dark:text-neutral-400">Total Pengeluaran</p>
                     <p class="mt-1 text-xl font-bold tabular-nums text-rose-700 dark:text-rose-400">
                         -Rp {{ number_format($summary['net_expense'], 0, ',', '.') }}
                     </p>
@@ -85,6 +97,15 @@
 
             @if ($canManage)
                 <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button type="button"
+                            @click="$dispatch('open-import-xlsx')"
+                            data-open-import-xlsx
+                            class="fpk-btn-secondary">
+                        <svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4m0 0L8 8m4-4v12"/>
+                        </svg>
+                        <span>Import Excel (.xlsx)</span>
+                    </button>
                     <button type="button"
                             @click="showForm = !showForm"
                             :aria-expanded="showForm.toString()"
@@ -612,4 +633,5 @@
 </div>
 
 @include('finance.partials.receipt-modal')
+@include('finance.partials.import-xlsx-modal')
 @endsection

@@ -10,10 +10,12 @@
 @php
     $canManage = auth()->user()?->canManageFinance() === true;
     $defaultAmount = \App\Models\CashDuesPeriod::DEFAULT_AMOUNT;
+    $matrixFilterCount = collect(['generation', 'dues_status', 'member_search'])
+        ->filter(fn ($k) => request()->filled($k))->count();
 @endphp
 
 <div x-data="{
-        showCreate: @js($errors->any()),
+        showCreate: @js($errors->hasAny(['name', 'period_date', 'due_date', 'amount', 'notes'])),
         submitting: false
      }"
      class="space-y-6">
@@ -40,16 +42,27 @@
             </div>
 
             @if ($canManage)
-                <button type="button"
-                        @click="showCreate = !showCreate"
-                        :aria-expanded="showCreate.toString()"
-                        aria-controls="create-period-panel"
-                        class="fpk-btn-primary shrink-0">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    <span x-text="showCreate ? 'Tutup Form Periode' : 'Buat Periode Kas'">Buat Periode Kas</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button type="button"
+                            @click="$dispatch('open-import-xlsx')"
+                            data-open-import-xlsx
+                            class="fpk-btn-secondary shrink-0">
+                        <svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4m0 0L8 8m4-4v12"/>
+                        </svg>
+                        <span>Import Excel (.xlsx)</span>
+                    </button>
+                    <button type="button"
+                            @click="showCreate = !showCreate"
+                            :aria-expanded="showCreate.toString()"
+                            aria-controls="create-period-panel"
+                            class="fpk-btn-primary shrink-0">
+                        <svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        <span x-text="showCreate ? 'Tutup Form Periode' : 'Buat Periode Kas'">Buat Periode Kas</span>
+                    </button>
+                </div>
             @endif
         </div>
     </section>
@@ -288,5 +301,84 @@
             </div>
         @endif
     </section>
+
+    <section aria-labelledby="cash-dues-matrix-title" class="fpk-card overflow-hidden fpk-enter" style="--enter-delay: 110ms">
+        <div class="p-5 sm:p-6 border-b border-[#e5e5e5] dark:border-white/10 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-left">
+                <div>
+                    <h2 id="cash-dues-matrix-title" class="text-base font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+                        Matriks Kas Mingguan per Bulan (<span class="tabular-nums">Rp {{ number_format($defaultAmount, 0, ',', '.') }}</span> / pekan)
+                    </h2>
+                    <p class="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
+                        Pengelompokan otomatis per bulan (Pekan 1–4) beserta jumlah pekan lunas, nominal terbayar, dan total tunggakan per anggota.
+                    </p>
+                </div>
+                <p class="text-xs font-semibold tabular-nums text-neutral-600 dark:text-neutral-400 shrink-0">
+                    {{ $matrixRows->count() }} anggota &middot; {{ $matrixPeriods->count() }} periode
+                </p>
+            </div>
+
+            <search>
+                <x-collapsible-filter id="cash-dues-matrix-filter"
+                                      label="Filter Matriks Kas"
+                                      :active-count="$matrixFilterCount"
+                                      :reset-url="route('finance.cash-dues.index', request()->only(['status']))">
+                    <form method="GET" action="{{ route('finance.cash-dues.index') }}" class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end text-left">
+                        @if (request()->filled('status'))
+                            <input type="hidden" name="status" value="{{ request('status') }}">
+                        @endif
+
+                        <div class="lg:col-span-2">
+                            <label for="dues-matrix-search" class="block text-xs font-semibold mb-1.5 text-neutral-700 dark:text-neutral-300">Cari Anggota</label>
+                            <input id="dues-matrix-search" type="search" name="member_search" value="{{ request('member_search') }}"
+                                   placeholder="Nama, jabatan, atau divisi"
+                                   class="fpk-input w-full">
+                        </div>
+
+                        <div>
+                            <label for="dues-matrix-generation" class="block text-xs font-semibold mb-1.5 text-neutral-700 dark:text-neutral-300">Generasi</label>
+                            <select id="dues-matrix-generation" name="generation" class="fpk-input w-full">
+                                <option value="">Semua Generasi</option>
+                                @foreach ($generations as $gen)
+                                    <option value="{{ $gen }}" @selected((string) request('generation') === (string) $gen)>Generasi {{ $gen }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="dues-matrix-status" class="block text-xs font-semibold mb-1.5 text-neutral-700 dark:text-neutral-300">Status Pelunasan</label>
+                            <select id="dues-matrix-status" name="dues_status" class="fpk-input w-full">
+                                <option value="">Semua Status</option>
+                                <option value="complete" @selected(request('dues_status') === 'complete')>Lunas Semua Pekan</option>
+                                <option value="arrears" @selected(request('dues_status') === 'arrears')>Ada Belum Bayar</option>
+                            </select>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button type="submit" class="fpk-btn-secondary flex-1">
+                                Filter Matriks
+                            </button>
+                            @if ($matrixFilterCount > 0)
+                                <a href="{{ route('finance.cash-dues.index', request()->only(['status'])) }}"
+                                   class="fpk-btn-secondary">
+                                    Reset
+                                </a>
+                            @endif
+                        </div>
+                    </form>
+                </x-collapsible-filter>
+            </search>
+        </div>
+
+        @include('finance.partials.cash-dues-matrix', [
+            'periodGroups' => $periodGroups,
+            'periods' => $matrixPeriods,
+            'matrixRows' => $matrixRows,
+            'defaultDuesAmount' => $defaultAmount,
+            'titleId' => 'cash-dues-matrix-title',
+        ])
+    </section>
 </div>
+
+@include('finance.partials.import-xlsx-modal')
 @endsection
